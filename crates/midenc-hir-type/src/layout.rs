@@ -786,6 +786,27 @@ mod tests {
     }
 
     #[test]
+    fn struct_alignment_is_the_alignment_it_was_laid_out_with() {
+        // `align(N)` below the default alignment has no effect: the struct keeps the alignment of
+        // its `u128` field, and so does a struct that embeds it.
+        let aligned = Type::from(StructType::new_with_repr(TypeRepr::align(8), [Type::U128]));
+        assert_eq!(aligned.min_alignment(), 16);
+        let outer = StructType::new([Type::U8, aligned]);
+        assert_eq!(outer.get(1).offset, 16);
+        assert_eq!(outer.size(), 32);
+
+        // `packed(N)` above the default alignment has no effect either: there is no padding
+        // between array elements of a 1-byte struct.
+        let packed = Type::from(StructType::new_with_repr(TypeRepr::packed(2), [Type::U8]));
+        assert_eq!(packed.min_alignment(), 1);
+        assert_eq!(Type::from(ArrayType::new(packed, 3)).size_in_bytes(), 3);
+
+        let packed = StructType::new_with_repr(TypeRepr::packed(8), [Type::U32, Type::U8]);
+        assert_eq!(packed.min_alignment(), 4);
+        assert_eq!(packed.size(), 8);
+    }
+
+    #[test]
     fn type_to_raw_parts_test() {
         let ty = Type::from(ArrayType::new(Type::U8, 5));
         assert_eq!(

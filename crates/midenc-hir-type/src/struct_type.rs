@@ -311,10 +311,16 @@ impl StructType {
     }
 
     /// Get the minimum alignment for this struct
+    ///
+    /// This is the alignment the struct was laid out with: `align(N)` can only raise the default
+    /// alignment, and `packed(N)` can only lower it.
     pub fn min_alignment(&self) -> usize {
-        self.repr
-            .min_alignment()
-            .unwrap_or_else(|| self.fields.iter().map(|f| f.align as usize).max().unwrap_or(1))
+        let default_align = self.fields.iter().map(|f| f.align as usize).max().unwrap_or(1);
+        match self.repr {
+            TypeRepr::Align(align) => core::cmp::max(align.get() as usize, default_align),
+            TypeRepr::Packed(align) => core::cmp::min(align.get() as usize, default_align),
+            TypeRepr::Default | TypeRepr::Transparent => default_align,
+        }
     }
 
     /// Get the total size in bytes required to hold this struct, including alignment padding
